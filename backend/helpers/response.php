@@ -14,10 +14,25 @@ function normalizeCorsOrigin(string $origin): string
 
 function applyCorsHeaders(): void
 {
-    $rawConfigured = $_ENV['CORS_ORIGIN'] ?? $_SERVER['CORS_ORIGIN'] ?? getenv('CORS_ORIGIN');
-    $configured = ($rawConfigured !== false && $rawConfigured !== null && trim((string) $rawConfigured) !== '')
-        ? (string) $rawConfigured
-        : 'http://localhost:5173';
+    if (function_exists('envValue')) {
+        $rawConfigured = envValue('CORS_ORIGIN', '');
+    } else {
+        $envRaw = $_ENV['CORS_ORIGIN'] ?? null;
+        $serverRaw = $_SERVER['CORS_ORIGIN'] ?? null;
+        $getenvRaw = getenv('CORS_ORIGIN');
+
+        if ($envRaw !== null && trim((string) $envRaw) !== '') {
+            $rawConfigured = (string) $envRaw;
+        } elseif ($serverRaw !== null && trim((string) $serverRaw) !== '') {
+            $rawConfigured = (string) $serverRaw;
+        } elseif ($getenvRaw !== false && trim((string) $getenvRaw) !== '') {
+            $rawConfigured = (string) $getenvRaw;
+        } else {
+            $rawConfigured = '';
+        }
+    }
+
+    $configured = trim($rawConfigured) !== '' ? $rawConfigured : 'http://localhost:5173';
 
     $parsedOrigins = array_values(array_filter(
         array_map('normalizeCorsOrigin', explode(',', $configured)),

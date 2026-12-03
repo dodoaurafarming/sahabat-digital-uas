@@ -71,12 +71,7 @@ export function resolveMediaUrl(path?: string | null): string {
   if (!path) return '';
   const trimmed = path.trim();
   if (trimmed === '') return '';
-  if (
-    trimmed.startsWith('http://') ||
-    trimmed.startsWith('https://') ||
-    trimmed.startsWith('data:') ||
-    trimmed.startsWith('blob:')
-  ) {
+  if (/^(https?:\/\/|data:|blob:)/i.test(trimmed)) {
     return trimmed;
   }
   const normalized = trimmed.replace(/\\/g, '/').replace(/^\/+/, '');

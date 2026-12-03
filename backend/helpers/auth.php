@@ -20,7 +20,20 @@ function base64UrlDecode(string $data): string
 
 function getJwtSecret(): string
 {
-    return $_ENV['JWT_SECRET'] ?? 'sahabat_digital_default_secret';
+    if (function_exists('envValue')) {
+        $secret = trim(envValue('JWT_SECRET', ''));
+        if ($secret !== '') {
+            return $secret;
+        }
+    } else {
+        foreach ([$_ENV['JWT_SECRET'] ?? null, $_SERVER['JWT_SECRET'] ?? null, getenv('JWT_SECRET')] as $candidate) {
+            if ($candidate !== false && $candidate !== null && trim((string) $candidate) !== '') {
+                return trim((string) $candidate);
+            }
+        }
+    }
+
+    return 'sahabat_digital_default_secret';
 }
 
 function generateToken(array $user): string
