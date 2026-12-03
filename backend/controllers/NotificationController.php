@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 function handleGetNotifications(PDO $pdo): void
 {
-    $auth = requireAuth();
+    $auth = requireAuth(null, $pdo);
     $userId = (int) $auth['sub'];
 
     $afterId = max(0, (int) ($_GET['after_id'] ?? 0));
@@ -66,7 +66,7 @@ function handleGetNotifications(PDO $pdo): void
 
 function handleMarkNotificationRead(PDO $pdo): void
 {
-    $auth = requireAuth();
+    $auth = requireAuth(null, $pdo);
     $userId = (int) $auth['sub'];
     $input = getJsonInput();
 
@@ -93,7 +93,7 @@ function handleMarkNotificationRead(PDO $pdo): void
 
 function handleMarkAllNotificationsRead(PDO $pdo): void
 {
-    $auth = requireAuth();
+    $auth = requireAuth(null, $pdo);
     $userId = (int) $auth['sub'];
 
     $stmt = $pdo->prepare(
@@ -110,7 +110,7 @@ function handleMarkAllNotificationsRead(PDO $pdo): void
 
 function handleDeleteNotification(PDO $pdo): void
 {
-    $auth = requireAuth();
+    $auth = requireAuth(null, $pdo);
     $userId = (int) $auth['sub'];
     $input = getJsonInput();
 

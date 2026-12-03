@@ -82,7 +82,50 @@ function getBearerToken(): ?string
     return null;
 }
 
-function requireAuth(?array $allowedRoles = null): array
+const PRESENCE_TTL_SECONDS = 45;
+const PRESENCE_TOUCH_THROTTLE_SECONDS = 10;
+
+function onlineSqlCondition(string $tableAlias = ''): string
+{
+    $prefix = $tableAlias !== '' ? $tableAlias . '.' : '';
+    return sprintf(
+        '(%1$sis_online = 1 AND %1$slast_seen_at IS NOT NULL AND %1$slast_seen_at >= (NOW() - INTERVAL %2$d SECOND))',
+        $prefix,
+        PRESENCE_TTL_SECONDS
+    );
+}
+
+function onlineSqlSelect(string $tableAlias = '', string $columnAlias = 'is_online'): string
+{
+    return sprintf('CASE WHEN %s THEN 1 ELSE 0 END AS %s', onlineSqlCondition($tableAlias), $columnAlias);
+}
+
+function touchUserPresence(PDO $pdo, int $userId, bool $force = false): void
+{
+    if ($userId <= 0) {
+        return;
+    }
+
+    if ($force) {
+        $stmt = $pdo->prepare('UPDATE users SET is_online = 1, last_seen_at = NOW() WHERE id = ?');
+        $stmt->execute([$userId]);
+        return;
+    }
+
+    // Perbarui secara efisien agar polling sering tidak memicu tulis DB berlebihan
+    $stmt = $pdo->prepare(
+        sprintf(
+            'UPDATE users
+             SET is_online = 1, last_seen_at = NOW()
+             WHERE id = ?
+               AND (is_online = 0 OR last_seen_at IS NULL OR last_seen_at < (NOW() - INTERVAL %d SECOND))',
+            PRESENCE_TOUCH_THROTTLE_SECONDS
+        )
+    );
+    $stmt->execute([$userId]);
+}
+
+function requireAuth(?array $allowedRoles = null, ?PDO $pdo = null, bool $touchPresence = true): array
 {
     $token = getBearerToken();
     if ($token === null) {
@@ -96,6 +139,10 @@ function requireAuth(?array $allowedRoles = null): array
 
     if ($allowedRoles !== null && !in_array($payload['role'] ?? '', $allowedRoles, true)) {
         sendJson(['status' => 'ERROR', 'message' => 'Akses ditolak untuk peran ini'], 403);
+    }
+
+    if ($pdo !== null && $touchPresence && isset($payload['sub'])) {
+        touchUserPresence($pdo, (int) $payload['sub']);
     }
 
     return $payload;

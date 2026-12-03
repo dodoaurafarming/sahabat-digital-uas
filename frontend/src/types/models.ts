@@ -89,6 +89,7 @@ export interface PendingTeacher {
   avatar_url?: string | null;
   avatar_full_url?: string | null;
   is_online?: boolean;
+  last_seen_at?: string | null;
   created_at: string;
 }
 
@@ -99,6 +100,7 @@ export interface ChatRoomStudentInfo {
   avatar_url: string | null;
   avatar_full_url?: string | null;
   is_online: boolean;
+  last_seen_at?: string | null;
   kelas: number | null;
   frame_color: string;
 }
@@ -110,6 +112,7 @@ export interface ChatRoomTeacherInfo {
   avatar_url: string | null;
   avatar_full_url?: string | null;
   is_online: boolean;
+  last_seen_at?: string | null;
   subject: string | null;
   color_theme: string;
 }
@@ -253,7 +256,11 @@ export interface UploadedFileMeta {
 export interface AdminDashboardStats {
   users: {
     total_siswa: number;
+    siswa_online: number;
+    siswa_logged_in: number;
     guru_active: number;
+    guru_online?: number;
+    guru_logged_in?: number;
     guru_pending: number;
     guru_rejected: number;
     total_admin: number;

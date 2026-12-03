@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 function handleUploadAvatarEndpoint(PDO $pdo): void
 {
-    $auth = requireAuth();
+    $auth = requireAuth(null, $pdo);
     $userId = (int) $auth['sub'];
 
     $stmt = $pdo->prepare('SELECT id, avatar_url FROM users WHERE id = ? LIMIT 1');

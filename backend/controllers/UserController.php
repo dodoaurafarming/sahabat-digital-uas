@@ -2,7 +2,12 @@
 
 declare(strict_types=1);
 
-const USER_PROFILE_COLUMNS = 'id, name, email, role, status, reject_reason, avatar_url, is_online, last_seen_at, kelas, gender, frame_color, nip, subject, color_theme, created_at, updated_at';
+function userProfileSelectColumns(): string
+{
+    return 'id, name, email, role, status, reject_reason, avatar_url, '
+        . onlineSqlSelect('', 'is_online')
+        . ', last_seen_at, kelas, gender, frame_color, nip, subject, color_theme, created_at, updated_at';
+}
 
 function formatUserProfile(array $row): array
 {
@@ -31,10 +36,10 @@ function formatUserProfile(array $row): array
 
 function handleGetProfile(PDO $pdo): void
 {
-    $auth = requireAuth();
+    $auth = requireAuth(null, $pdo);
     $userId = (int) $auth['sub'];
 
-    $stmt = $pdo->prepare('SELECT ' . USER_PROFILE_COLUMNS . ' FROM users WHERE id = ? LIMIT 1');
+    $stmt = $pdo->prepare('SELECT ' . userProfileSelectColumns() . ' FROM users WHERE id = ? LIMIT 1');
     $stmt->execute([$userId]);
     $row = $stmt->fetch();
 
@@ -70,7 +75,7 @@ function handleGetProfile(PDO $pdo): void
 
 function handleUpdateProfile(PDO $pdo): void
 {
-    $auth = requireAuth();
+    $auth = requireAuth(null, $pdo);
     $userId = (int) $auth['sub'];
     $userRole = (string) ($auth['role'] ?? '');
     $input = getJsonInput();
@@ -162,7 +167,7 @@ function handleUpdateProfile(PDO $pdo): void
     $updateStmt = $pdo->prepare($sql);
     $updateStmt->execute($params);
 
-    $stmt = $pdo->prepare('SELECT ' . USER_PROFILE_COLUMNS . ' FROM users WHERE id = ? LIMIT 1');
+    $stmt = $pdo->prepare('SELECT ' . userProfileSelectColumns() . ' FROM users WHERE id = ? LIMIT 1');
     $stmt->execute([$userId]);
     $updatedRow = $stmt->fetch();
 
@@ -175,7 +180,7 @@ function handleUpdateProfile(PDO $pdo): void
 
 function handleUploadAvatar(PDO $pdo): void
 {
-    $auth = requireAuth();
+    $auth = requireAuth(null, $pdo);
     $userId = (int) $auth['sub'];
 
     $currentStmt = $pdo->prepare('SELECT id, avatar_url FROM users WHERE id = ? LIMIT 1');
@@ -196,7 +201,7 @@ function handleUploadAvatar(PDO $pdo): void
         deleteUploadedImage((string) $currentUser['avatar_url']);
     }
 
-    $userStmt = $pdo->prepare('SELECT ' . USER_PROFILE_COLUMNS . ' FROM users WHERE id = ? LIMIT 1');
+    $userStmt = $pdo->prepare('SELECT ' . userProfileSelectColumns() . ' FROM users WHERE id = ? LIMIT 1');
     $userStmt->execute([$userId]);
     $updatedUser = $userStmt->fetch();
 
@@ -211,10 +216,10 @@ function handleUploadAvatar(PDO $pdo): void
 
 function handleGetTeachers(PDO $pdo): void
 {
-    requireAuth();
+    requireAuth(null, $pdo);
 
     $stmt = $pdo->prepare(
-        "SELECT id, name, email, subject, is_online, last_seen_at, avatar_url, color_theme
+        'SELECT id, name, email, subject, ' . onlineSqlSelect('', 'is_online') . ", last_seen_at, avatar_url, color_theme
          FROM users
          WHERE role = 'guru' AND status = 'active'
          ORDER BY is_online DESC, name ASC"
@@ -247,7 +252,7 @@ function handleGetTeachers(PDO $pdo): void
 
 function handleGetStudents(PDO $pdo): void
 {
-    requireAuth(['guru', 'admin']);
+    requireAuth(['guru', 'admin'], $pdo);
 
     $whereClauses = ["role = 'siswa'", "status = 'active'"];
     $params = [];
@@ -267,10 +272,10 @@ function handleGetStudents(PDO $pdo): void
         $params[] = $keyword;
     }
 
-    $sql = 'SELECT id, name, email, kelas, gender, is_online, last_seen_at, avatar_url, frame_color, created_at
+    $sql = 'SELECT id, name, email, kelas, gender, ' . onlineSqlSelect('', 'is_online') . ', last_seen_at, avatar_url, frame_color, created_at
             FROM users
             WHERE ' . implode(' AND ', $whereClauses) . '
-            ORDER BY kelas ASC, name ASC';
+            ORDER BY is_online DESC, kelas ASC, name ASC';
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);

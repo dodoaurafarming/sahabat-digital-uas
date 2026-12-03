@@ -231,6 +231,18 @@ export function App() {
 
   useEffect(() => {
     if (!isLoggedIn) return;
+    const PRESENCE_HEARTBEAT_INTERVAL_MS = 20000;
+
+    if (!document.hidden) {
+      authApi.presence(true).catch(() => {});
+    }
+
+    const heartbeatIntervalId = window.setInterval(() => {
+      if (!document.hidden) {
+        authApi.presence(true).catch(() => {});
+      }
+    }, PRESENCE_HEARTBEAT_INTERVAL_MS);
+
     const markOffline = () => sendPresenceBeacon(false);
     const handleVisibilityChange = () => {
       authApi.presence(!document.hidden).catch(() => {});
@@ -240,6 +252,7 @@ export function App() {
     window.addEventListener('pagehide', markOffline);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
+      window.clearInterval(heartbeatIntervalId);
       window.removeEventListener('beforeunload', markOffline);
       window.removeEventListener('pagehide', markOffline);
       document.removeEventListener('visibilitychange', handleVisibilityChange);

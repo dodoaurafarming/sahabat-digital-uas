@@ -27,6 +27,7 @@ function formatChatRoomRow(array $row, ?array $lastMessage = null, int $unreadCo
             'avatar_url' => $studentAvatar,
             'avatar_full_url' => buildUploadFullUrl($studentAvatar),
             'is_online' => (bool) ($row['student_is_online'] ?? false),
+            'last_seen_at' => $row['student_last_seen_at'] ?? null,
             'kelas' => isset($row['student_kelas']) && $row['student_kelas'] !== null ? (int) $row['student_kelas'] : null,
             'frame_color' => (string) ($row['student_frame_color'] ?? '#00B5D8'),
         ],
@@ -37,6 +38,7 @@ function formatChatRoomRow(array $row, ?array $lastMessage = null, int $unreadCo
             'avatar_url' => $teacherAvatar,
             'avatar_full_url' => buildUploadFullUrl($teacherAvatar),
             'is_online' => (bool) ($row['teacher_is_online'] ?? false),
+            'last_seen_at' => $row['teacher_last_seen_at'] ?? null,
             'subject' => $row['teacher_subject'] ?? null,
             'color_theme' => (string) ($row['teacher_color_theme'] ?? '#2B569A'),
         ],
@@ -49,9 +51,11 @@ function fetchRoomWithParticipants(PDO $pdo, int $roomId): ?array
         'SELECT cr.id, cr.student_id, cr.teacher_id, cr.status, cr.theme, cr.is_important,
                 cr.hidden_by_teacher, cr.hidden_by_student, cr.created_at, cr.updated_at,
                 s.name AS student_name, s.email AS student_email, s.avatar_url AS student_avatar_url,
-                s.is_online AS student_is_online, s.kelas AS student_kelas, s.frame_color AS student_frame_color,
+                ' . onlineSqlSelect('s', 'student_is_online') . ', s.last_seen_at AS student_last_seen_at,
+                s.kelas AS student_kelas, s.frame_color AS student_frame_color,
                 t.name AS teacher_name, t.email AS teacher_email, t.avatar_url AS teacher_avatar_url,
-                t.is_online AS teacher_is_online, t.subject AS teacher_subject, t.color_theme AS teacher_color_theme
+                ' . onlineSqlSelect('t', 'teacher_is_online') . ', t.last_seen_at AS teacher_last_seen_at,
+                t.subject AS teacher_subject, t.color_theme AS teacher_color_theme
          FROM chat_rooms cr
          INNER JOIN users s ON s.id = cr.student_id
          INNER JOIN users t ON t.id = cr.teacher_id
@@ -87,7 +91,7 @@ function assertChatRoomParticipant(PDO $pdo, int $roomId, int $userId, string $r
 
 function handleGetRooms(PDO $pdo): void
 {
-    $auth = requireAuth(['siswa', 'guru']);
+    $auth = requireAuth(['siswa', 'guru'], $pdo);
     $userId = (int) $auth['sub'];
     $userRole = (string) $auth['role'];
 
@@ -108,9 +112,11 @@ function handleGetRooms(PDO $pdo): void
     $sql = 'SELECT cr.id, cr.student_id, cr.teacher_id, cr.status, cr.theme, cr.is_important,
                    cr.created_at, cr.updated_at,
                    s.name AS student_name, s.email AS student_email, s.avatar_url AS student_avatar_url,
-                   s.is_online AS student_is_online, s.kelas AS student_kelas, s.frame_color AS student_frame_color,
+                   ' . onlineSqlSelect('s', 'student_is_online') . ', s.last_seen_at AS student_last_seen_at,
+                   s.kelas AS student_kelas, s.frame_color AS student_frame_color,
                    t.name AS teacher_name, t.email AS teacher_email, t.avatar_url AS teacher_avatar_url,
-                   t.is_online AS teacher_is_online, t.subject AS teacher_subject, t.color_theme AS teacher_color_theme
+                   ' . onlineSqlSelect('t', 'teacher_is_online') . ', t.last_seen_at AS teacher_last_seen_at,
+                   t.subject AS teacher_subject, t.color_theme AS teacher_color_theme
             FROM chat_rooms cr
             INNER JOIN users s ON s.id = cr.student_id
             INNER JOIN users t ON t.id = cr.teacher_id
@@ -194,7 +200,7 @@ function handleGetRooms(PDO $pdo): void
 
 function handleCreateOrGetRoom(PDO $pdo): void
 {
-    $auth = requireAuth(['siswa', 'guru']);
+    $auth = requireAuth(['siswa', 'guru'], $pdo);
     $userId = (int) $auth['sub'];
     $userRole = (string) $auth['role'];
     $input = getJsonInput();
@@ -293,7 +299,7 @@ function handleCreateOrGetRoom(PDO $pdo): void
 
 function handleUpdateRoomTheme(PDO $pdo): void
 {
-    $auth = requireAuth(['siswa', 'guru']);
+    $auth = requireAuth(['siswa', 'guru'], $pdo);
     $input = getJsonInput();
     $roomId = (int) ($_GET['room_id'] ?? $input['room_id'] ?? $input['roomId'] ?? 0);
     $theme = trim((string) ($input['theme'] ?? ''));
@@ -321,7 +327,7 @@ function handleUpdateRoomTheme(PDO $pdo): void
 
 function handleToggleRoomImportant(PDO $pdo): void
 {
-    $auth = requireAuth(['guru']);
+    $auth = requireAuth(['guru'], $pdo);
     $input = getJsonInput();
     $roomId = (int) ($_GET['room_id'] ?? $input['room_id'] ?? $input['roomId'] ?? 0);
 
@@ -348,7 +354,7 @@ function handleToggleRoomImportant(PDO $pdo): void
 
 function handleUpdateRoomStatus(PDO $pdo): void
 {
-    $auth = requireAuth(['guru']);
+    $auth = requireAuth(['guru'], $pdo);
     $input = getJsonInput();
     $roomId = (int) ($_GET['room_id'] ?? $input['room_id'] ?? $input['roomId'] ?? 0);
     $status = trim((string) ($input['status'] ?? ''));
@@ -372,7 +378,7 @@ function handleUpdateRoomStatus(PDO $pdo): void
 
 function handleHideRoom(PDO $pdo): void
 {
-    $auth = requireAuth(['siswa', 'guru']);
+    $auth = requireAuth(['siswa', 'guru'], $pdo);
     $input = getJsonInput();
     $roomId = (int) ($_GET['room_id'] ?? $input['room_id'] ?? $input['roomId'] ?? 0);
     $userRole = (string) $auth['role'];
@@ -392,7 +398,7 @@ function handleHideRoom(PDO $pdo): void
 
 function handleClearRoomMessages(PDO $pdo): void
 {
-    $auth = requireAuth(['siswa', 'guru']);
+    $auth = requireAuth(['siswa', 'guru'], $pdo);
     $input = getJsonInput();
     $roomId = (int) ($_GET['room_id'] ?? $input['room_id'] ?? $input['roomId'] ?? 0);
     $userRole = (string) $auth['role'];

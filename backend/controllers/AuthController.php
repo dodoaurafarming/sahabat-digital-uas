@@ -2,7 +2,12 @@
 
 declare(strict_types=1);
 
-const AUTH_USER_SELECT_COLUMNS = 'id, name, email, role, status, reject_reason, avatar_url, is_online, last_seen_at, kelas, gender, frame_color, nip, subject, color_theme, created_at';
+function authUserSelectColumns(): string
+{
+    return 'id, name, email, role, status, reject_reason, avatar_url, '
+        . onlineSqlSelect('', 'is_online')
+        . ', last_seen_at, kelas, gender, frame_color, nip, subject, color_theme, created_at';
+}
 
 function formatAuthUser(array $row): array
 {
@@ -107,7 +112,7 @@ function handleRegister(PDO $pdo): void
     ]);
 
     $userId = (int) $pdo->lastInsertId();
-    $userStmt = $pdo->prepare('SELECT ' . AUTH_USER_SELECT_COLUMNS . ' FROM users WHERE id = ? LIMIT 1');
+    $userStmt = $pdo->prepare('SELECT ' . authUserSelectColumns() . ' FROM users WHERE id = ? LIMIT 1');
     $userStmt->execute([$userId]);
     $userRow = $userStmt->fetch();
     $user = formatAuthUser($userRow);
@@ -159,7 +164,7 @@ function handleLogin(PDO $pdo): void
     }
 
     $stmt = $pdo->prepare(
-        'SELECT password_hash, ' . AUTH_USER_SELECT_COLUMNS . ' FROM users WHERE email = ? LIMIT 1'
+        'SELECT password_hash, ' . authUserSelectColumns() . ' FROM users WHERE email = ? LIMIT 1'
     );
     $stmt->execute([$email]);
     $userRow = $stmt->fetch();
@@ -197,16 +202,14 @@ function handleLogin(PDO $pdo): void
         sendJson(['status' => 'ERROR', 'message' => $message], 403);
     }
 
-    $onlineStmt = $pdo->prepare(
-        'UPDATE users SET is_online = 1, last_seen_at = CURRENT_TIMESTAMP WHERE id = ?'
-    );
-    $onlineStmt->execute([(int) $userRow['id']]);
+    $userId = (int) $userRow['id'];
+    touchUserPresence($pdo, $userId, true);
 
-    $userRow['is_online'] = 1;
-    $userRow['last_seen_at'] = date('Y-m-d H:i:s');
-    unset($userRow['password_hash']);
+    $freshStmt = $pdo->prepare('SELECT ' . authUserSelectColumns() . ' FROM users WHERE id = ? LIMIT 1');
+    $freshStmt->execute([$userId]);
+    $freshRow = $freshStmt->fetch();
 
-    $user = formatAuthUser($userRow);
+    $user = formatAuthUser($freshRow ?: $userRow);
 
     sendJson([
         'status' => 'OK',
@@ -218,9 +221,9 @@ function handleLogin(PDO $pdo): void
 
 function handleMe(PDO $pdo): void
 {
-    $auth = requireAuth();
+    $auth = requireAuth(null, $pdo);
 
-    $stmt = $pdo->prepare('SELECT ' . AUTH_USER_SELECT_COLUMNS . ' FROM users WHERE id = ? LIMIT 1');
+    $stmt = $pdo->prepare('SELECT ' . authUserSelectColumns() . ' FROM users WHERE id = ? LIMIT 1');
     $stmt->execute([(int) $auth['sub']]);
     $userRow = $stmt->fetch();
 
@@ -236,12 +239,12 @@ function handleMe(PDO $pdo): void
 
 function handlePresence(PDO $pdo): void
 {
-    $auth = requireAuth();
+    $auth = requireAuth(null, $pdo, false);
     $input = getJsonInput();
     $isOnline = isset($input['online']) ? (bool) $input['online'] : true;
 
     $stmt = $pdo->prepare(
-        'UPDATE users SET is_online = ?, last_seen_at = CURRENT_TIMESTAMP WHERE id = ?'
+        'UPDATE users SET is_online = ?, last_seen_at = NOW() WHERE id = ?'
     );
     $stmt->execute([$isOnline ? 1 : 0, (int) $auth['sub']]);
 
@@ -254,10 +257,10 @@ function handlePresence(PDO $pdo): void
 
 function handleLogout(PDO $pdo): void
 {
-    $auth = requireAuth();
+    $auth = requireAuth(null, $pdo, false);
 
     $stmt = $pdo->prepare(
-        'UPDATE users SET is_online = 0, last_seen_at = CURRENT_TIMESTAMP WHERE id = ?'
+        'UPDATE users SET is_online = 0, last_seen_at = NOW() WHERE id = ?'
     );
     $stmt->execute([(int) $auth['sub']]);
 

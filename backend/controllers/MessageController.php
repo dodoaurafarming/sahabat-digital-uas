@@ -51,7 +51,7 @@ function formatMessageRow(array $row): array
 
 function handleGetMessages(PDO $pdo): void
 {
-    $auth = requireAuth(['siswa', 'guru']);
+    $auth = requireAuth(['siswa', 'guru'], $pdo);
     $userId = (int) $auth['sub'];
     $userRole = (string) $auth['role'];
 
@@ -93,7 +93,7 @@ function handleGetMessages(PDO $pdo): void
 
     $peerId = $userRole === 'guru' ? (int) $room['student_id'] : (int) $room['teacher_id'];
     $peerStmt = $pdo->prepare(
-        'SELECT id, name, role, avatar_url, is_online, last_seen_at, kelas, subject
+        'SELECT id, name, role, avatar_url, ' . onlineSqlSelect('', 'is_online') . ', last_seen_at, kelas, subject
          FROM users
          WHERE id = ?
          LIMIT 1'
@@ -154,7 +154,7 @@ function notifyChatRecipient(
 
 function handleSendTextMessage(PDO $pdo): void
 {
-    $auth = requireAuth(['siswa', 'guru']);
+    $auth = requireAuth(['siswa', 'guru'], $pdo);
     $senderId = (int) $auth['sub'];
     $senderRole = (string) $auth['role'];
     $input = getJsonInput();
@@ -212,7 +212,7 @@ function handleSendTextMessage(PDO $pdo): void
 
 function handleSendImageMessage(PDO $pdo): void
 {
-    $auth = requireAuth(['siswa', 'guru']);
+    $auth = requireAuth(['siswa', 'guru'], $pdo);
     $senderId = (int) $auth['sub'];
     $senderRole = (string) $auth['role'];
 
@@ -273,7 +273,7 @@ function handleSendImageMessage(PDO $pdo): void
 
 function handleMarkMessagesAsRead(PDO $pdo): void
 {
-    $auth = requireAuth(['siswa', 'guru']);
+    $auth = requireAuth(['siswa', 'guru'], $pdo);
     $userId = (int) $auth['sub'];
     $userRole = (string) $auth['role'];
     $input = getJsonInput();
@@ -309,7 +309,7 @@ function handleMarkMessagesAsRead(PDO $pdo): void
 
 function handleDeleteMessage(PDO $pdo): void
 {
-    $auth = requireAuth(['siswa', 'guru']);
+    $auth = requireAuth(['siswa', 'guru'], $pdo);
     $userId = (int) $auth['sub'];
     $userRole = (string) $auth['role'];
     $input = getJsonInput();

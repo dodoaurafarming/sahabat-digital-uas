@@ -38,6 +38,10 @@ try {
         handleGetAdminUsers($pdo);
     }
 
+    if (in_array($method, ['PATCH', 'POST'], true) && $action === 'reset_password') {
+        handleResetUserPassword($pdo);
+    }
+
     if ($method === 'GET' && $action === 'dashboard') {
         handleGetDashboardStats($pdo);
     }

@@ -626,16 +626,38 @@ export const adminApi = {
   },
 
   getUsers(
-    params?: { role?: UserRole; status?: AccountStatus },
+    params?: {
+      role?: 'siswa' | 'guru' | 'all';
+      status?: AccountStatus;
+      online_only?: boolean;
+      has_logged_in?: boolean;
+      search?: string;
+    },
     signal?: AbortSignal,
   ) {
     const query = new URLSearchParams({ action: 'users' });
-    if (params?.role) query.set('role', params.role);
+    if (params?.role && params.role !== 'all') query.set('role', params.role);
     if (params?.status) query.set('status', params.status);
+    if (params?.online_only) query.set('online_only', '1');
+    if (params?.has_logged_in) query.set('has_logged_in', '1');
+    if (params?.search && params.search.trim() !== '') {
+      query.set('search', params.search.trim());
+    }
     return apiRequest<{ status: string; total: number; users: User[] }>(
       `/routes/admin.php?${query.toString()}`,
       { method: 'GET', signal },
     );
+  },
+
+  resetPassword(userId: number, newPassword: string) {
+    return apiRequest<{
+      status: string;
+      message: string;
+      user: User;
+    }>('/routes/admin.php?action=reset_password', {
+      method: 'PATCH',
+      body: { user_id: userId, new_password: newPassword },
+    });
   },
 
   getDashboard(signal?: AbortSignal) {

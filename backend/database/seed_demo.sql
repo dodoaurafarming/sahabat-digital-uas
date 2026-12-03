@@ -15,6 +15,7 @@
 USE sahabat_digital;
 
 -- 1. Akun pengguna demo (bcrypt cost=10 valid untuk PHP password_verify)
+-- Seluruh akun demo dimulai dengan is_online = 0 dan last_seen_at = NULL
 INSERT IGNORE INTO users (
   name,
   email,
@@ -23,6 +24,7 @@ INSERT IGNORE INTO users (
   status,
   avatar_url,
   is_online,
+  last_seen_at,
   kelas,
   gender,
   frame_color,
@@ -40,6 +42,7 @@ INSERT IGNORE INTO users (
     0,
     NULL,
     NULL,
+    NULL,
     '#00B5D8',
     NULL,
     'Administrator Sekolah',
@@ -52,7 +55,8 @@ INSERT IGNORE INTO users (
     'guru',
     'active',
     NULL,
-    1,
+    0,
+    NULL,
     NULL,
     'Perempuan',
     '#00B5D8',
@@ -69,6 +73,7 @@ INSERT IGNORE INTO users (
     NULL,
     0,
     NULL,
+    NULL,
     'Laki-laki',
     '#00B5D8',
     '198409252009031004',
@@ -84,6 +89,7 @@ INSERT IGNORE INTO users (
     NULL,
     0,
     NULL,
+    NULL,
     'Laki-laki',
     '#00B5D8',
     '199302182022031009',
@@ -98,6 +104,7 @@ INSERT IGNORE INTO users (
     'active',
     NULL,
     0,
+    NULL,
     5,
     'Laki-laki',
     '#00B5D8',
@@ -113,6 +120,7 @@ INSERT IGNORE INTO users (
     'active',
     NULL,
     0,
+    NULL,
     2,
     'Perempuan',
     '#F472B6',

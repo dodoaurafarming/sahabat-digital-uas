@@ -29,7 +29,7 @@ function formatQuizScoreRow(array $row): array
 
 function handleSaveQuizScore(PDO $pdo): void
 {
-    $auth = requireAuth(['siswa']);
+    $auth = requireAuth(['siswa'], $pdo);
     $studentId = (int) $auth['sub'];
     $input = getJsonInput();
 
@@ -88,7 +88,7 @@ function handleSaveQuizScore(PDO $pdo): void
 
 function handleGetQuizScores(PDO $pdo): void
 {
-    $auth = requireAuth(['siswa', 'guru', 'admin']);
+    $auth = requireAuth(['siswa', 'guru', 'admin'], $pdo);
     $userId = (int) $auth['sub'];
     $userRole = (string) $auth['role'];
 
@@ -186,7 +186,7 @@ function handleGetQuizScores(PDO $pdo): void
 
 function handleGetQuizSummary(PDO $pdo): void
 {
-    requireAuth(['guru', 'admin']);
+    requireAuth(['guru', 'admin'], $pdo);
 
     $overallStmt = $pdo->query(
         'SELECT COUNT(*) AS total_attempts,
