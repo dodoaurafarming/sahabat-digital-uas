@@ -1,0 +1,54 @@
+# ============================================================================
+# Sahabat Digital Backend — Apache Production Hardening (Apache 2.4 & 2.2)
+# ============================================================================
+
+# 1. Nonaktifkan directory listing
+Options -Indexes
+
+# 2. Teruskan header Authorization ke PHP (Apache mod_php / CGI / FastCGI / FPM)
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTP:Authorization} ^(.*)
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
+
+    # Lapisan tambahan: blokir akses langsung ke dot-files & dot-directories (HTTP 403)
+    RewriteRule (^|/)\. - [F,L]
+</IfModule>
+
+<IfModule mod_setenvif.c>
+    SetEnvIfNoCase ^Authorization$ "(.+)" HTTP_AUTHORIZATION=$1
+</IfModule>
+
+# 3. Perlindungan eksplisit untuk .htaccess, .htpasswd, dan seluruh file .ht*
+<FilesMatch "(?i)^\.ht">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# 4. Perlindungan eksplisit untuk .env dan seluruh variannya (.env.example, .env.local, dll.)
+<FilesMatch "(?i)^\.env(\..+)?$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# 5. Blokir akses HTTP langsung (HTTP 403) ke seluruh dot-files (^\.), *.sql, *.md,
+#    serta file sensitif/konfigurasi lain tanpa bergantung pada mod_rewrite
+<FilesMatch "(?i)(^\.|^composer\.(json|lock)$|\.(env|example|sql|md|log|bak|old|orig|ini|conf|sh|dist|yml|yaml|pem|key|crt|swp)$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
