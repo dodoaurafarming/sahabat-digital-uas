@@ -2,10 +2,33 @@
 
 declare(strict_types=1);
 
+function normalizeCorsOrigin(string $origin): string
+{
+    $trimmed = trim($origin);
+    if ($trimmed === '' || $trimmed === '*') {
+        return $trimmed;
+    }
+
+    return rtrim($trimmed, '/');
+}
+
 function applyCorsHeaders(): void
 {
-    $configured = $_ENV['CORS_ORIGIN'] ?? 'http://localhost:5173';
-    $allowedOrigins = array_values(array_filter(array_map('trim', explode(',', $configured))));
+    $rawConfigured = $_ENV['CORS_ORIGIN'] ?? $_SERVER['CORS_ORIGIN'] ?? getenv('CORS_ORIGIN');
+    $configured = ($rawConfigured !== false && $rawConfigured !== null && trim((string) $rawConfigured) !== '')
+        ? (string) $rawConfigured
+        : 'http://localhost:5173';
+
+    $parsedOrigins = array_values(array_filter(
+        array_map('normalizeCorsOrigin', explode(',', $configured)),
+        static fn(string $item): bool => $item !== ''
+    ));
+
+    $allowAnyOrigin = in_array('*', $parsedOrigins, true);
+    $allowedOrigins = array_values(array_filter(
+        $parsedOrigins,
+        static fn(string $item): bool => $item !== '*'
+    ));
 
     $defaultDevOrigins = [
         'http://localhost:5173',
@@ -19,16 +42,20 @@ function applyCorsHeaders(): void
         }
     }
 
-    $requestOrigin = trim((string) ($_SERVER['HTTP_ORIGIN'] ?? ''));
-    $originToSend = in_array($requestOrigin, $allowedOrigins, true)
-        ? $requestOrigin
-        : ($allowedOrigins[0] ?? 'http://localhost:5173');
+    $requestOrigin = normalizeCorsOrigin((string) ($_SERVER['HTTP_ORIGIN'] ?? ''));
+
+    if ($requestOrigin !== '' && ($allowAnyOrigin || in_array($requestOrigin, $allowedOrigins, true))) {
+        $originToSend = $requestOrigin;
+    } else {
+        $originToSend = $allowedOrigins[0] ?? 'http://localhost:5173';
+    }
 
     header('Content-Type: application/json; charset=utf-8');
+    header('X-Content-Type-Options: nosniff');
     header('Vary: Origin');
     header('Access-Control-Allow-Origin: ' . $originToSend);
     header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
-    header('Access-Control-Allow-Headers: Content-Type, Authorization');
+    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, Accept');
     header('Access-Control-Allow-Credentials: true');
     header('Access-Control-Max-Age: 86400');
 

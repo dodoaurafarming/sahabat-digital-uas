@@ -1,0 +1,37 @@
+# ============================================================================
+# Sahabat Digital Uploads — Pencegahan Eksekusi Skrip PHP
+# ============================================================================
+
+Options -Indexes
+
+# Nonaktifkan eksekusi PHP di folder uploads jika menggunakan mod_php
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+
+# Lepas handler skrip PHP/eksekusi untuk keamanan berlapis (CGI/FastCGI/FPM)
+<IfModule mod_mime.c>
+    RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phps .phar
+    RemoveType .php .phtml .php3 .php4 .php5 .php7 .php8 .phps .phar
+</IfModule>
+
+# Blokir akses langsung (HTTP 403) ke file .php, .phtml, dan skrip eksekusi lainnya
+<FilesMatch "(?i)\.(php|phtml|phar|php[3-8]|phps|cgi|pl|py|sh|shtml|asp|aspx|jsp)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>
